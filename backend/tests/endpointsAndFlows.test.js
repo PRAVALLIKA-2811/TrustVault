@@ -167,4 +167,50 @@ describe('TRUSTVAULT Endpoint Coverage, Lifecycle & Integrity Checks', () => {
     const direct = await verifyAuditChain();
     expect(direct.valid).toBe(false);
   });
+
+  it('supports CORS and full register/login/me/logout flow for Vercel production and localhost origins while blocking untrusted origins', async () => {
+    for (const origin of ['https://trustvault-frontend-bice.vercel.app', 'http://localhost:5173']) {
+      const agent = request.agent(app);
+      const email = `user.${origin.includes('vercel') ? 'prod' : 'local'}@trustvault.test`;
+
+      const preflight = await request(app)
+        .options('/api/auth/login')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST');
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers['access-control-allow-origin']).toBe(origin);
+      expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+
+      const regRes = await agent
+        .post('/api/auth/register')
+        .set('Origin', origin)
+        .send({ name: 'Flow User', email, password: 'StrongPassword!123' });
+      expect(regRes.status).toBe(201);
+      expect(regRes.headers['access-control-allow-origin']).toBe(origin);
+
+      const meRes = await agent.get('/api/auth/me').set('Origin', origin);
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.user.email).toBe(email);
+
+      const logoutRes = await agent
+        .post('/api/auth/logout')
+        .set('Origin', origin)
+        .set('X-CSRF-Token', meRes.body.csrfToken);
+      expect(logoutRes.status).toBe(200);
+
+      expect((await agent.get('/api/auth/me').set('Origin', origin)).status).toBe(401);
+
+      const loginRes = await agent
+        .post('/api/auth/login')
+        .set('Origin', origin)
+        .send({ email, password: 'StrongPassword!123' });
+      expect(loginRes.status).toBe(200);
+      expect((await agent.get('/api/auth/me').set('Origin', origin)).status).toBe(200);
+    }
+
+    const evilCors = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://evil-site.example.com');
+    expect(evilCors.status).toBe(403);
+  });
 });

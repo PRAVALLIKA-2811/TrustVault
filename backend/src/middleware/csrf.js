@@ -16,6 +16,7 @@ export function getCsrfCookieOptions() {
     httpOnly: true,
     secure,
     sameSite: secure ? 'none' : 'lax',
+    ...(secure ? { partitioned: true } : {}),
     path: '/',
     maxAge: 4 * 60 * 60 * 1000
   };

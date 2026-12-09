@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, setCsrfToken } from '../api/client.js';
+import { api, setCsrfToken, setUnauthorizedHandler } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
@@ -26,7 +26,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setCsrfToken(null);
+    });
     refreshUser();
+    return () => setUnauthorizedHandler(null);
   }, [refreshUser]);
 
   const login = async (email, password) => {

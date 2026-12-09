@@ -38,7 +38,8 @@ export function createApp(options = {}) {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-CSRF-Token']
+    allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+    exposedHeaders: ['Content-Disposition', 'Content-Length', 'Content-Type']
   };
 
   app.use(cors(corsOptions));

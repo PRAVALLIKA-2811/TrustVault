@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   FileCheck2,
   FolderLock,
@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 export function Sidebar({ open, onClose }) {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -30,6 +31,7 @@ export function Sidebar({ open, onClose }) {
 
   const handleLogout = async () => {
     await logout();
+    navigate('/login', { replace: true });
   };
 
   return (

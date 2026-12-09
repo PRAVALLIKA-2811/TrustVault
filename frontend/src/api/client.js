@@ -6,6 +6,7 @@ const rawBase = import.meta.env.VITE_API_URL
 
 // In-memory CSRF token (never persisted to localStorage)
 let csrfToken = null;
+let onUnauthorizedCallback = null;
 
 export function setCsrfToken(token) {
   csrfToken = token || null;
@@ -15,19 +16,57 @@ export function getCsrfToken() {
   return csrfToken;
 }
 
+export function setUnauthorizedHandler(fn) {
+  onUnauthorizedCallback = typeof fn === 'function' ? fn : null;
+}
+
 export const api = axios.create({
   baseURL: rawBase,
   withCredentials: true,
-  timeout: 30000
+  timeout: 60000
 });
 
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
   const method = (config.method || 'get').toLowerCase();
-  if (['post', 'put', 'patch', 'delete'].includes(method) && csrfToken) {
-    config.headers['X-CSRF-Token'] = csrfToken;
+  if (['post', 'put', 'patch', 'delete'].includes(method)) {
+    // Ensure a valid CSRF cookie/token pair is in memory before state-changing requests
+    if (!csrfToken && !config.url?.includes('/auth/csrf-token')) {
+      try {
+        const res = await axios.get(`${rawBase}/auth/csrf-token`, {
+          withCredentials: true,
+          timeout: 60000
+        });
+        if (res.data?.csrfToken) {
+          csrfToken = res.data.csrfToken;
+        }
+      } catch {
+        // Proceed so caller receives normal network/server error
+      }
+    }
+    if (csrfToken) {
+      config.headers['X-CSRF-Token'] = csrfToken;
+    }
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = error?.config?.url || '';
+    // Clear client session state if an authenticated endpoint rejects an expired/invalid cookie
+    if (
+      status === 401 &&
+      !url.includes('/auth/login') &&
+      !url.includes('/auth/register') &&
+      !url.includes('/auth/me')
+    ) {
+      onUnauthorizedCallback?.();
+    }
+    return Promise.reject(error);
+  }
+);
 
 export function extractErrorMessage(err, fallback = 'Something went wrong.') {
   return err?.response?.data?.error || err?.message || fallback;

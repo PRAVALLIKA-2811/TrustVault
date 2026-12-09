@@ -113,14 +113,26 @@ function parseStorageCredentials(raw) {
 
 function normalizeOrigin(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
-  const value = rawUrl.trim().replace(/\/+$/, '');
+  let value = rawUrl.trim().replace(/\/+$/, '');
   if (!value) return '';
+  if (!/^https?:\/\//i.test(value)) {
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(value);
+    value = `${isLocal ? 'http' : 'https'}://${value}`;
+  }
   try {
     return new URL(value).origin;
   } catch {
     return value;
   }
 }
+
+const DEFAULT_DEPLOYED_ORIGINS = ['https://trustvault-frontend-bice.vercel.app'];
+const LOCAL_DEV_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174'
+];
 
 function buildAllowedOrigins() {
   const origins = new Set();
@@ -130,8 +142,16 @@ function buildAllowedOrigins() {
       const normalized = normalizeOrigin(part);
       if (normalized) origins.add(normalized);
     }
-  } else if (!isProd && !isVercel) {
-    origins.add('http://localhost:5173');
+  }
+
+  for (const deployed of DEFAULT_DEPLOYED_ORIGINS) {
+    origins.add(deployed);
+  }
+
+  if (process.env.DISABLE_LOCALHOST_CORS !== 'true') {
+    for (const localOrigin of LOCAL_DEV_ORIGINS) {
+      origins.add(localOrigin);
+    }
   }
 
   // Automatically trust same-project Vercel deployment & preview domains when running on Vercel

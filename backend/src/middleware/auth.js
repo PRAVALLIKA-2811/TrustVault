@@ -11,9 +11,10 @@ export function getAuthCookieOptions() {
   return {
     httpOnly: true,
     secure,
-    // Cross-origin Vercel frontend -> backend requires SameSite=None + Secure over HTTPS;
+    // Cross-origin Vercel frontend -> Render backend requires SameSite=None + Secure + Partitioned (CHIPS);
     // in local HTTP development, SameSite=Lax allows localhost:5173 -> localhost:5000.
     sameSite: secure ? 'none' : 'lax',
+    ...(secure ? { partitioned: true } : {}),
     path: '/',
     maxAge: 4 * 60 * 60 * 1000
   };
