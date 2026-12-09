@@ -1,0 +1,14 @@
+{
+  "name": "trustvault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TRUSTVAULT — Secure Document Sharing System",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test": "npm --prefix backend test",
+    "build:frontend": "npm --prefix frontend run build",
+    "seed:admin": "npm --prefix backend run seed:admin",
+    "sync:indexes": "npm --prefix backend run sync:indexes"
+  }
+}
