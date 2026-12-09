@@ -74,6 +74,21 @@ function resolveMongoUri() {
         message:
           'MONGODB_URI must start with "mongodb://" or "mongodb+srv://" (check for extra text, quotes, or an Atlas webpage URL instead of the Drivers connection string).'
       });
+    } else {
+      const authority = trimmed.replace(/^mongodb(\+srv)?:\/\//i, '').split('/')[0];
+      if (authority.includes('<') || authority.includes('>')) {
+        configErrors.push({
+          key: 'MONGODB_URI',
+          message:
+            'MONGODB_URI contains < or > brackets around your username or password. Remove the < and > characters in Render Environment -> MONGODB_URI.'
+        });
+      } else if ((authority.match(/@/g) || []).length > 1) {
+        configErrors.push({
+          key: 'MONGODB_URI',
+          message:
+            'MONGODB_URI password contains an unencoded "@" character. Change your MongoDB Atlas password to letters & numbers only, or replace "@" in the password with "%40".'
+        });
+      }
     }
     return trimmed;
   }
