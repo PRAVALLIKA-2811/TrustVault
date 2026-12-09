@@ -25,6 +25,7 @@ function getAppInstance() {
  * - Never calls app.listen().
  * - Validates required production env vars cleanly per invocation without throwing at module import time.
  * - Reuses cached MongoDB connection and Express app instance across warm invocations.
+ * - Awaits response 'finish'/'close' before resolving so Vercel does not terminate async routes early.
  */
 export default async function handler(req, res) {
   try {
@@ -49,11 +50,23 @@ export default async function handler(req, res) {
     }
 
     const app = getAppInstance();
-    return app(req, res);
+    return await new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+      res.once('finish', done);
+      res.once('close', done);
+      app(req, res);
+    });
   } catch (err) {
     console.error('[TRUSTVAULT SERVERLESS UNEXPECTED ERROR]', err);
     return sendJson(res, 500, {
-      error: 'Internal serverless execution error.'
+      error: 'Internal serverless execution error.',
+      message: err?.message || 'Unexpected error'
     });
   }
 }
