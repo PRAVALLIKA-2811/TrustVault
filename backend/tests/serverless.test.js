@@ -7,6 +7,8 @@ import {
   teardownTestEnvironment
 } from './setup.js';
 import serverlessHandler from '../../api/index.js';
+import catchAllHandler from '../../api/[...path].js';
+import backendCatchAllHandler from '../api/[...path].js';
 
 describe('Vercel Serverless Handler Integration', () => {
   beforeAll(async () => {
@@ -25,6 +27,12 @@ describe('Vercel Serverless Handler Integration', () => {
     const healthRes = await request(serverlessHandler).get('/api/health');
     expect(healthRes.status).toBe(200);
     expect(healthRes.body).toEqual({ status: 'ok', service: 'trustvault-api' });
+
+    const catchAllHealth = await request(catchAllHandler).get('/api/health');
+    expect(catchAllHealth.status).toBe(200);
+
+    const backendCatchAllHealth = await request(backendCatchAllHandler).get('/api/health');
+    expect(backendCatchAllHealth.status).toBe(200);
 
     const csrfRes = await request(serverlessHandler).get('/api/auth/csrf-token');
     expect(csrfRes.status).toBe(200);
