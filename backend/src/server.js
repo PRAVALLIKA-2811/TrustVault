@@ -3,6 +3,11 @@ import { connectDatabase, disconnectDatabase, syncAllIndexes } from './config/db
 import { config } from './config/env.js';
 
 async function startServer() {
+  if (config.configErrors.length > 0) {
+    const details = config.configErrors.map((e) => e.message).join(' ');
+    throw new Error(`Configuration validation failed: ${details}`);
+  }
+
   await connectDatabase();
   await syncAllIndexes();
 

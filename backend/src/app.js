@@ -16,7 +16,7 @@ import { createUserRouter } from './routes/userRoutes.js';
 export function createApp(options = {}) {
   const app = express();
 
-  if (config.isProd) {
+  if (config.isProd || config.isVercel) {
     app.set('trust proxy', 1);
   }
 
@@ -29,22 +29,27 @@ export function createApp(options = {}) {
     })
   );
 
-  app.use(
-    cors({
-      origin(origin, callback) {
-        // Allow requests without Origin (e.g., curl, healthchecks, Supertest)
-        if (!origin) return callback(null, true);
-        if (origin === config.frontendUrl) return callback(null, true);
-        return callback(new AppError(403, 'CORS policy: origin not allowed.', 'CORS_FORBIDDEN'));
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'X-CSRF-Token']
-    })
-  );
+  const corsOptions = {
+    origin(origin, callback) {
+      // Allow requests without Origin (e.g., curl, healthchecks, Supertest)
+      if (!origin) return callback(null, true);
+      if (config.allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new AppError(403, 'CORS policy: origin not allowed.', 'CORS_FORBIDDEN'));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'X-CSRF-Token']
+  };
+
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
 
   app.use(cookieParser(config.cookieSecret));
   app.use(express.json({ limit: '100kb' }));
+
+  app.get('/', (_req, res) => {
+    res.status(200).json({ status: 'ok', service: 'trustvault-api' });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok', service: 'trustvault-api' });

@@ -7,12 +7,13 @@ import { extractRequestContext } from '../utils/sanitize.js';
 export const AUTH_COOKIE_NAME = 'trustvault_token';
 
 export function getAuthCookieOptions() {
+  const secure = config.isProd || config.isVercel;
   return {
     httpOnly: true,
-    secure: config.isProd,
-    // Cross-origin Vercel frontend -> Render backend requires SameSite=None + Secure in production;
+    secure,
+    // Cross-origin Vercel frontend -> backend requires SameSite=None + Secure over HTTPS;
     // in local HTTP development, SameSite=Lax allows localhost:5173 -> localhost:5000.
-    sameSite: config.isProd ? 'none' : 'lax',
+    sameSite: secure ? 'none' : 'lax',
     path: '/',
     maxAge: 4 * 60 * 60 * 1000
   };

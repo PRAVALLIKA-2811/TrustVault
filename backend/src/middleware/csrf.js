@@ -11,10 +11,11 @@ function signNonce(nonce) {
 }
 
 export function getCsrfCookieOptions() {
+  const secure = config.isProd || config.isVercel;
   return {
     httpOnly: true,
-    secure: config.isProd,
-    sameSite: config.isProd ? 'none' : 'lax',
+    secure,
+    sameSite: secure ? 'none' : 'lax',
     path: '/',
     maxAge: 4 * 60 * 60 * 1000
   };
@@ -81,7 +82,7 @@ export function csrfProtection(req, res, next) {
   }
 
   const origin = req.headers.origin;
-  if (origin && origin !== config.frontendUrl) {
+  if (origin && !config.allowedOrigins.includes(origin)) {
     return res.status(403).json({ error: 'CSRF validation failed: untrusted request origin.' });
   }
 

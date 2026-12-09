@@ -5,25 +5,50 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load backend/.env if present (in production platforms like Render, env vars are injected directly)
+// Load backend/.env if present (on Vercel/Render, env vars are injected directly)
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProd = nodeEnv === 'production';
 const isTest = nodeEnv === 'test';
+const isVercel = process.env.VERCEL === '1';
 
-function requireSecret(name, devFallback) {
+const configErrors = [];
+
+function resolveSecret(name, devFallback) {
   const value = process.env[name];
   if (value && value.trim().length > 0) {
-    if (isProd && value.length < 32) {
-      throw new Error(`SECURITY CONFIG ERROR: ${name} must be at least 32 characters in production.`);
+    if ((isProd || isVercel) && value.trim().length < 32) {
+      configErrors.push({
+        key: name,
+        message: `${name} must be at least 32 characters in production.`
+      });
     }
     return value.trim();
   }
-  if (isProd) {
-    throw new Error(`SECURITY CONFIG ERROR: Missing required environment variable ${name} in production.`);
+  if (isProd || isVercel) {
+    configErrors.push({
+      key: name,
+      message: `Missing required environment variable ${name} in production.`
+    });
+    return '';
   }
   return devFallback;
+}
+
+function resolveMongoUri() {
+  const value = process.env.MONGODB_URI;
+  if (value && value.trim().length > 0) {
+    return value.trim();
+  }
+  if (isProd || isVercel) {
+    configErrors.push({
+      key: 'MONGODB_URI',
+      message: 'Missing required environment variable MONGODB_URI in production.'
+    });
+    return '';
+  }
+  return 'mongodb://127.0.0.1:27017/trustvault';
 }
 
 function parseStorageCredentials(raw) {
@@ -35,8 +60,10 @@ function parseStorageCredentials(raw) {
   }
 }
 
-function normalizeOrigin(rawUrl, fallback) {
-  const value = (rawUrl || fallback).trim().replace(/\/+$/, '');
+function normalizeOrigin(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const value = rawUrl.trim().replace(/\/+$/, '');
+  if (!value) return '';
   try {
     return new URL(value).origin;
   } catch {
@@ -44,24 +71,78 @@ function normalizeOrigin(rawUrl, fallback) {
   }
 }
 
+function buildAllowedOrigins() {
+  const origins = new Set();
+
+  if (process.env.FRONTEND_URL) {
+    for (const part of process.env.FRONTEND_URL.split(',')) {
+      const normalized = normalizeOrigin(part);
+      if (normalized) origins.add(normalized);
+    }
+  } else if (!isProd && !isVercel) {
+    origins.add('http://localhost:5173');
+  }
+
+  // Automatically trust same-project Vercel deployment & preview domains when running on Vercel
+  if (isVercel) {
+    for (const host of [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ]) {
+      if (host && host.trim()) {
+        const withProtocol = host.startsWith('http') ? host : `https://${host.trim()}`;
+        const normalized = normalizeOrigin(withProtocol);
+        if (normalized) origins.add(normalized);
+      }
+    }
+  }
+
+  return Array.from(origins);
+}
+
+const privateStorageProvider = (process.env.PRIVATE_STORAGE_PROVIDER || 'local').toLowerCase().trim();
+const privateStorageCredentials = parseStorageCredentials(process.env.PRIVATE_STORAGE_CREDENTIALS);
+
+// Vercel serverless functions have a read-only filesystem; persistent object storage is mandatory.
+if (isVercel && privateStorageProvider !== 'cloudinary') {
+  configErrors.push({
+    key: 'PRIVATE_STORAGE_PROVIDER',
+    message:
+      'PRIVATE_STORAGE_PROVIDER must be set to "cloudinary" on Vercel because serverless filesystems are read-only and non-persistent.'
+  });
+}
+
+if (
+  privateStorageProvider === 'cloudinary' &&
+  (!privateStorageCredentials.cloudName ||
+    !privateStorageCredentials.apiKey ||
+    !privateStorageCredentials.apiSecret)
+) {
+  configErrors.push({
+    key: 'PRIVATE_STORAGE_CREDENTIALS',
+    message:
+      'PRIVATE_STORAGE_CREDENTIALS must contain valid JSON with cloudName, apiKey, and apiSecret when PRIVATE_STORAGE_PROVIDER=cloudinary.'
+  });
+}
+
+const allowedOrigins = buildAllowedOrigins();
+
 export const config = {
   port: Number(process.env.PORT) || 5000,
   nodeEnv,
   isProd,
   isTest,
-  mongodbUri:
-    process.env.MONGODB_URI ||
-    (isProd
-      ? (() => {
-          throw new Error('SECURITY CONFIG ERROR: MONGODB_URI is required in production.');
-        })()
-      : 'mongodb://127.0.0.1:27017/trustvault'),
-  jwtSecret: requireSecret('JWT_SECRET', 'dev-only-jwt-secret-change-me-at-least-32-chars-long'),
-  cookieSecret: requireSecret('COOKIE_SECRET', 'dev-only-cookie-secret-change-me-at-least-32-chars'),
+  isVercel,
+  configErrors,
+  mongodbUri: resolveMongoUri(),
+  jwtSecret: resolveSecret('JWT_SECRET', 'dev-only-jwt-secret-change-me-at-least-32-chars-long'),
+  cookieSecret: resolveSecret('COOKIE_SECRET', 'dev-only-cookie-secret-change-me-at-least-32-chars'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '4h',
-  frontendUrl: normalizeOrigin(process.env.FRONTEND_URL, 'http://localhost:5173'),
-  privateStorageProvider: (process.env.PRIVATE_STORAGE_PROVIDER || 'local').toLowerCase(),
-  privateStorageCredentials: parseStorageCredentials(process.env.PRIVATE_STORAGE_CREDENTIALS),
+  frontendUrl: allowedOrigins[0] || 'http://localhost:5173',
+  allowedOrigins,
+  privateStorageProvider,
+  privateStorageCredentials,
   localStorageDir: path.resolve(__dirname, '../../storage/private'),
   maxFileSize: Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024, // 10 MB default
   adminEmail: (process.env.ADMIN_EMAIL || '').toLowerCase().trim(),

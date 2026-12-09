@@ -61,4 +61,4 @@ const documentSchema = new mongoose.Schema(
 
 documentSchema.index({ ownerId: 1, createdAt: -1 });
 
-export const Document = mongoose.model('Document', documentSchema);
+export const Document = mongoose.models.Document || mongoose.model('Document', documentSchema);

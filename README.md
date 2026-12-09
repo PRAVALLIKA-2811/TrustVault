@@ -196,11 +196,28 @@ npm test       # Linux / macOS
 
 ---
 
-## Deployment Guide (Render + Vercel)
+## Deployment Guide (Vercel Full-Stack or Render + Vercel)
 
-> Note: Deployment manifests (`render.yaml`, `frontend/vercel.json`) are included and verified for build readiness; live cloud deployment is performed by the operator using their own Atlas, Cloudinary, Render, and Vercel accounts.
+> Note: Deployment manifests (`vercel.json`, `api/index.js`, `backend/vercel.json`, `frontend/vercel.json`, `render.yaml`) are included and verified for build readiness.
 
-### Backend on Render
+### Option A: Unified Full-Stack Deployment on Vercel (Recommended for Single Project)
+1. Import the repository root (`.`) in Vercel. Root `vercel.json` builds `frontend/dist` and routes `/api/*` requests to `api/index.js` (`backend/src/serverless.js`).
+2. Configure **Vercel Project → Settings → Environment Variables** (`Production` and `Preview`):
+   - `NODE_ENV=production`
+   - `MONGODB_URI=<your MongoDB Atlas SRV URI>`
+   - `JWT_SECRET=<64-byte hex secret>`
+   - `COOKIE_SECRET=<64-byte hex secret>`
+   - `FRONTEND_URL=https://your-project.vercel.app`
+   - `PRIVATE_STORAGE_PROVIDER=cloudinary`
+   - `PRIVATE_STORAGE_CREDENTIALS={"cloudName":"...","apiKey":"...","apiSecret":"...","folder":"trustvault-private"}`
+   - `MAX_FILE_SIZE=4194304` (recommended on Vercel Hobby/Pro due to Vercel's 4.5 MB serverless function payload limit)
+   - `ADMIN_EMAIL=<your admin email>`
+3. Do **not** set `VITE_API_URL` when frontend and backend share the same Vercel domain (requests default to same-origin `/api`).
+4. Run `npm run seed:admin` once locally against your production `MONGODB_URI` to create the initial administrator.
+
+### Option B: Separated Backend (Render) + Frontend (Vercel)
+
+#### Backend on Render
 1. Connect this repository to Render using the root `render.yaml` Blueprint (or create a Web Service with Root Directory `backend`, Build Command `npm install`, Start Command `npm start`).
 2. Configure environment variables:
    - `NODE_ENV=production`
@@ -211,7 +228,7 @@ npm test       # Linux / macOS
    - `PRIVATE_STORAGE_CREDENTIALS={"cloudName":"...","apiKey":"...","apiSecret":"...","folder":"trustvault-private"}`
 3. Run `npm run seed:admin` once against your production `MONGODB_URI` to create the initial administrator.
 
-### Frontend on Vercel
+#### Frontend on Vercel
 1. Import the repository in Vercel with **Root Directory** set to `frontend` and Framework Preset **Vite**.
 2. `frontend/vercel.json` handles SPA client-side routing rewrites.
 3. Set Environment Variable `VITE_API_URL=https://your-render-backend.onrender.com`.

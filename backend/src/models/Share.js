@@ -64,4 +64,4 @@ shareSchema.index(
 shareSchema.index({ recipientId: 1, status: 1, createdAt: -1 });
 shareSchema.index({ documentId: 1, status: 1 });
 
-export const Share = mongoose.model('Share', shareSchema);
+export const Share = mongoose.models.Share || mongoose.model('Share', shareSchema);

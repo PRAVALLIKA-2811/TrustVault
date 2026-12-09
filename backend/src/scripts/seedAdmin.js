@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { connectDatabase, disconnectDatabase, syncAllIndexes } from '../config/db.js';
 import { config } from '../config/env.js';
 import { User } from '../models/User.js';

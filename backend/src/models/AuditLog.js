@@ -101,4 +101,4 @@ for (const hook of [
   auditLogSchema.pre(hook, blockMutation);
 }
 
-export const AuditLog = mongoose.model('AuditLog', auditLogSchema);
+export const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', auditLogSchema);
