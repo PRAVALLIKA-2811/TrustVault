@@ -1,8 +1,23 @@
 import axios from 'axios';
 
-const rawBase = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.trim().replace(/\/+$/, '').replace(/\/api$/, '')}/api`
-  : '/api';
+function resolveApiBase() {
+  const configured = import.meta.env.VITE_API_URL?.trim();
+  const isBrowserLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  // Guard against accidentally deploying VITE_API_URL=http://localhost:... to Vercel:
+  // fall back to same-origin /api (proxied by frontend/vercel.json to Render).
+  const pointsToLocalhost =
+    configured && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(configured);
+
+  if (configured && !(pointsToLocalhost && !isBrowserLocalhost)) {
+    return `${configured.replace(/\/+$/, '').replace(/\/api$/, '')}/api`;
+  }
+  return '/api';
+}
+
+const rawBase = resolveApiBase();
 
 // In-memory CSRF token (never persisted to localStorage)
 let csrfToken = null;
