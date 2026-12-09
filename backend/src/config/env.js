@@ -9,9 +9,10 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
-const isProd = nodeEnv === 'production';
 const isTest = nodeEnv === 'test';
 const isVercel = process.env.VERCEL === '1';
+const isRender = process.env.RENDER === 'true';
+const isProd = nodeEnv === 'production' || (!isTest && (isVercel || isRender));
 
 const configErrors = [];
 
@@ -19,12 +20,12 @@ function resolveSecret(name, devFallback) {
   const value = process.env[name];
   if (value && value.trim().length > 0) {
     const trimmed = value.trim();
-    if ((isProd || isVercel) && /replace_with_|your_/i.test(trimmed)) {
+    if (/replace_with_|your_/i.test(trimmed)) {
       configErrors.push({
         key: name,
         message: `${name} still contains a placeholder value from .env.example. Generate a real cryptographic secret.`
       });
-    } else if ((isProd || isVercel) && trimmed.length < 32) {
+    } else if (isProd && trimmed.length < 32) {
       configErrors.push({
         key: name,
         message: `${name} must be at least 32 characters in production.`
@@ -32,7 +33,7 @@ function resolveSecret(name, devFallback) {
     }
     return trimmed;
   }
-  if (isProd || isVercel) {
+  if (isProd) {
     configErrors.push({
       key: name,
       message: `Missing required environment variable ${name} in production.`
@@ -47,18 +48,19 @@ function resolveMongoUri() {
   if (value && value.trim().length > 0) {
     const trimmed = value.trim();
     if (
-      (isProd || isVercel) &&
-      (trimmed.includes('<cluster>') || trimmed.includes('<username>') || trimmed.includes('<password>'))
+      trimmed.includes('<cluster>') ||
+      trimmed.includes('<username>') ||
+      trimmed.includes('<password>')
     ) {
       configErrors.push({
         key: 'MONGODB_URI',
         message:
-          'MONGODB_URI contains placeholder values (<username>, <password>, or <cluster>). Paste your real MongoDB Atlas connection string.'
+          'MONGODB_URI contains placeholder values (<username>, <password>, or <cluster>). Paste your real MongoDB Atlas connection string in Render/Vercel Environment Variables.'
       });
     }
     return trimmed;
   }
-  if (isProd || isVercel) {
+  if (isProd) {
     configErrors.push({
       key: 'MONGODB_URI',
       message: 'Missing required environment variable MONGODB_URI in production.'
