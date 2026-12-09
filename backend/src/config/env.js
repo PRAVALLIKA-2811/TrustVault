@@ -46,7 +46,18 @@ function resolveSecret(name, devFallback) {
 function resolveMongoUri() {
   const value = process.env.MONGODB_URI;
   if (value && value.trim().length > 0) {
-    const trimmed = value.trim();
+    let trimmed = value.trim();
+    // Handle accidental "MONGODB_URI=..." or surrounding quotes pasted into hosting UI
+    if (/^MONGODB_URI\s*=/i.test(trimmed)) {
+      trimmed = trimmed.replace(/^MONGODB_URI\s*=\s*/i, '').trim();
+    }
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      trimmed = trimmed.slice(1, -1).trim();
+    }
+
     if (
       trimmed.includes('<cluster>') ||
       trimmed.includes('<username>') ||
@@ -56,6 +67,12 @@ function resolveMongoUri() {
         key: 'MONGODB_URI',
         message:
           'MONGODB_URI contains placeholder values (<username>, <password>, or <cluster>). Paste your real MongoDB Atlas connection string in Render/Vercel Environment Variables.'
+      });
+    } else if (!/^mongodb(\+srv)?:\/\//i.test(trimmed)) {
+      configErrors.push({
+        key: 'MONGODB_URI',
+        message:
+          'MONGODB_URI must start with "mongodb://" or "mongodb+srv://" (check for extra text, quotes, or an Atlas webpage URL instead of the Drivers connection string).'
       });
     }
     return trimmed;
