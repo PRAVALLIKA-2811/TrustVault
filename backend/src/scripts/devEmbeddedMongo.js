@@ -8,23 +8,31 @@ import { config } from '../config/env.js';
 import { User } from '../models/User.js';
 
 /**
- * Local development launcher using an embedded mongod instance (mongodb-memory-server)
- * persisted to backend/storage/dev-mongo so the project can be executed locally without
- * an external MongoDB daemon or Atlas cluster configured.
+ * Local development launcher used by `npm run dev`.
+ * - If MONGODB_URI is configured (e.g., in backend/.env), connects to that database.
+ * - Otherwise, automatically launches a persisted local mongod instance in
+ *   backend/storage/dev-mongo so `npm run dev` works without external MongoDB.
  */
-async function startEmbeddedDev() {
-  const dbPath = path.resolve(config.localStorageDir, '../dev-mongo');
-  await fs.mkdir(dbPath, { recursive: true });
+async function startDevServer() {
+  let mongoServer = null;
+  const hasExplicitMongoUri = Boolean(process.env.MONGODB_URI && process.env.MONGODB_URI.trim());
 
-  const mongoServer = await MongoMemoryServer.create({
-    instance: {
-      dbPath,
-      storageEngine: 'wiredTiger'
-    }
-  });
+  if (hasExplicitMongoUri) {
+    await connectDatabase(config.mongodbUri);
+  } else {
+    const dbPath = path.resolve(config.localStorageDir, '../dev-mongo');
+    await fs.mkdir(dbPath, { recursive: true });
 
-  const uri = mongoServer.getUri();
-  await connectDatabase(uri);
+    mongoServer = await MongoMemoryServer.create({
+      instance: {
+        dbPath,
+        storageEngine: 'wiredTiger'
+      }
+    });
+
+    await connectDatabase(mongoServer.getUri());
+  }
+
   await syncAllIndexes();
 
   // Optionally seed dev admin if ADMIN_EMAIL and ADMIN_PASSWORD are provided in env
@@ -44,15 +52,31 @@ async function startEmbeddedDev() {
 
   const app = createApp();
   const server = app.listen(config.port, () => {
+    const dbMode = hasExplicitMongoUri ? 'configured MONGODB_URI' : 'local persisted mongod';
     console.log(
-      `[TRUSTVAULT DEV] API running on http://localhost:${config.port} (CORS allowed: ${config.frontendUrl}) with local mongod (${dbPath})`
+      `[TRUSTVAULT DEV] API running on http://localhost:${config.port} (CORS allowed: ${config.frontendUrl}) using ${dbMode}`
     );
+  });
+
+  server.on('error', async (err) => {
+    if (err?.code === 'EADDRINUSE') {
+      console.error(
+        `[TRUSTVAULT DEV] Port ${config.port} is already in use by another process. Stop that process or start with a free port (e.g., $env:PORT="5055"; npm.cmd run dev).`
+      );
+    } else {
+      console.error('[TRUSTVAULT DEV] Server error:', err);
+    }
+    await disconnectDatabase();
+    if (mongoServer) await mongoServer.stop();
+    process.exit(1);
   });
 
   const shutdown = async () => {
     server.close(async () => {
       await disconnectDatabase();
-      await mongoServer.stop();
+      if (mongoServer) {
+        await mongoServer.stop();
+      }
       process.exit(0);
     });
   };
@@ -61,7 +85,7 @@ async function startEmbeddedDev() {
   process.on('SIGTERM', shutdown);
 }
 
-startEmbeddedDev().catch((err) => {
+startDevServer().catch((err) => {
   console.error('[TRUSTVAULT DEV] Failed to start:', err);
   process.exit(1);
 });

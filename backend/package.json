@@ -6,11 +6,14 @@
   "description": "TRUSTVAULT Secure Backend API",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
+    "dev": "nodemon src/scripts/devEmbeddedMongo.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "sync:indexes": "node src/scripts/syncIndexes.js"
+  },
+  "nodemonConfig": {
+    "ignore": ["storage/**", "tests/**"]
   },
   "dependencies": {
     "adm-zip": "^0.5.16",
