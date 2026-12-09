@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: trustvault-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: PRIVATE_STORAGE_PROVIDER
+        value: cloudinary
+      - key: PRIVATE_STORAGE_CREDENTIALS
+        sync: false
+      - key: MAX_FILE_SIZE
+        value: 10485760
+      - key: ADMIN_EMAIL
+        sync: false
