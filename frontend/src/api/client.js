@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const rawBase = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api`
+  ? `${import.meta.env.VITE_API_URL.trim().replace(/\/+$/, '').replace(/\/api$/, '')}/api`
   : '/api';
 
 // In-memory CSRF token (never persisted to localStorage)

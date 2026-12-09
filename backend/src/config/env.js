@@ -35,6 +35,15 @@ function parseStorageCredentials(raw) {
   }
 }
 
+function normalizeOrigin(rawUrl, fallback) {
+  const value = (rawUrl || fallback).trim().replace(/\/+$/, '');
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value;
+  }
+}
+
 export const config = {
   port: Number(process.env.PORT) || 5000,
   nodeEnv,
@@ -50,7 +59,7 @@ export const config = {
   jwtSecret: requireSecret('JWT_SECRET', 'dev-only-jwt-secret-change-me-at-least-32-chars-long'),
   cookieSecret: requireSecret('COOKIE_SECRET', 'dev-only-cookie-secret-change-me-at-least-32-chars'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '4h',
-  frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  frontendUrl: normalizeOrigin(process.env.FRONTEND_URL, 'http://localhost:5173'),
   privateStorageProvider: (process.env.PRIVATE_STORAGE_PROVIDER || 'local').toLowerCase(),
   privateStorageCredentials: parseStorageCredentials(process.env.PRIVATE_STORAGE_CREDENTIALS),
   localStorageDir: path.resolve(__dirname, '../../storage/private'),
