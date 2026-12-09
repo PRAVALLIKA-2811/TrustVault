@@ -18,13 +18,19 @@ const configErrors = [];
 function resolveSecret(name, devFallback) {
   const value = process.env[name];
   if (value && value.trim().length > 0) {
-    if ((isProd || isVercel) && value.trim().length < 32) {
+    const trimmed = value.trim();
+    if ((isProd || isVercel) && /replace_with_|your_/i.test(trimmed)) {
+      configErrors.push({
+        key: name,
+        message: `${name} still contains a placeholder value from .env.example. Generate a real cryptographic secret.`
+      });
+    } else if ((isProd || isVercel) && trimmed.length < 32) {
       configErrors.push({
         key: name,
         message: `${name} must be at least 32 characters in production.`
       });
     }
-    return value.trim();
+    return trimmed;
   }
   if (isProd || isVercel) {
     configErrors.push({
@@ -39,7 +45,18 @@ function resolveSecret(name, devFallback) {
 function resolveMongoUri() {
   const value = process.env.MONGODB_URI;
   if (value && value.trim().length > 0) {
-    return value.trim();
+    const trimmed = value.trim();
+    if (
+      (isProd || isVercel) &&
+      (trimmed.includes('<cluster>') || trimmed.includes('<username>') || trimmed.includes('<password>'))
+    ) {
+      configErrors.push({
+        key: 'MONGODB_URI',
+        message:
+          'MONGODB_URI contains placeholder values (<username>, <password>, or <cluster>). Paste your real MongoDB Atlas connection string.'
+      });
+    }
+    return trimmed;
   }
   if (isProd || isVercel) {
     configErrors.push({
