@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #101412;
+    color: #F5F7F2;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #101412;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2A342D;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3B493F;
+  }
+}
+
+@layer utilities {
+  .vault-card {
+    @apply bg-[#171C19] border border-[#2A342D] rounded-xl transition-colors duration-200;
+  }
+  .vault-input {
+    @apply w-full bg-[#101412] border border-[#2A342D] rounded-lg px-3.5 py-2.5 text-sm text-[#F5F7F2] placeholder-[#6B776E] focus:outline-none focus:border-[#B7E34A] focus:ring-1 focus:ring-[#B7E34A]/50 transition-colors;
+  }
+  .vault-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#B7E34A] px-4 py-2.5 text-sm font-semibold text-[#101412] hover:bg-[#A3CF38] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+  }
+  .vault-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#202722] border border-[#2A342D] px-4 py-2.5 text-sm font-medium text-[#F5F7F2] hover:bg-[#2A342D] hover:border-[#3A473E] disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+  }
+  .vault-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-red-500/10 border border-red-500/30 px-3.5 py-2 text-sm font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+  }
+}
