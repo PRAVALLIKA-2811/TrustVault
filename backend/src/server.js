@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase, syncAllIndexes } from './config/db.js';
 import { config } from './config/env.js';
+import serverlessHandler from './serverless.js';
 
 async function startServer() {
   if (config.configErrors.length > 0) {
@@ -30,7 +31,13 @@ async function startServer() {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-startServer().catch((err) => {
-  console.error('[TRUSTVAULT] Fatal startup error:', err);
-  process.exit(1);
-});
+// Guard against Vercel Express framework auto-detection importing src/server.js directly:
+// never call app.listen() or process.exit() inside a Vercel serverless environment.
+if (process.env.VERCEL !== '1') {
+  startServer().catch((err) => {
+    console.error('[TRUSTVAULT] Fatal startup error:', err);
+    process.exit(1);
+  });
+}
+
+export default serverlessHandler;

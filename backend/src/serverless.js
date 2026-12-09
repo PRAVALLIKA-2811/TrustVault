@@ -1,5 +1,5 @@
 import { createApp } from './app.js';
-import { connectDatabase, syncAllIndexes } from './config/db.js';
+import { connectDatabase } from './config/db.js';
 import { config } from './config/env.js';
 
 /**
@@ -41,7 +41,6 @@ export default async function handler(req, res) {
 
     try {
       await connectDatabase();
-      await syncAllIndexes();
     } catch (err) {
       console.error('[TRUSTVAULT SERVERLESS DB ERROR]', err?.message || err);
       return sendJson(res, 503, {

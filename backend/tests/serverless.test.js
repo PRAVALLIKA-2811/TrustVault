@@ -34,6 +34,21 @@ describe('Vercel Serverless Handler Integration', () => {
     const backendCatchAllHealth = await request(backendCatchAllHandler).get('/api/health');
     expect(backendCatchAllHealth.status).toBe(200);
 
+    const rootHealth = await request(serverlessHandler).get('/');
+    expect(rootHealth.status).toBe(200);
+    expect(rootHealth.body).toEqual({ status: 'ok', service: 'trustvault-api' });
+
+    const prevVercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    try {
+      const { default: serverExport } = await import('../src/server.js');
+      const serverExportRes = await request(serverExport).get('/api/health');
+      expect(serverExportRes.status).toBe(200);
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+    }
+
     const csrfRes = await request(serverlessHandler).get('/api/auth/csrf-token');
     expect(csrfRes.status).toBe(200);
     expect(typeof csrfRes.body.csrfToken).toBe('string');

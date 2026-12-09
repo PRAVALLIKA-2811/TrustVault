@@ -25,12 +25,16 @@ export async function connectDatabase(uri = config.mongodbUri) {
   }
 
   if (!cache.promise) {
+    // Keep selection/connect timeouts under Vercel's 10s default function limit
+    // so unreachable Atlas clusters return clean 503 JSON instead of FUNCTION_INVOCATION_FAILED.
+    const timeoutMs = config.isVercel ? 4500 : 15000;
     cache.promise = mongoose
       .connect(uri, {
         autoIndex: true,
         bufferCommands: false,
         maxPoolSize: 10,
-        serverSelectionTimeoutMS: 10000,
+        serverSelectionTimeoutMS: timeoutMs,
+        connectTimeoutMS: timeoutMs,
         socketTimeoutMS: 20000
       })
       .then((mongooseInstance) => mongooseInstance.connection)

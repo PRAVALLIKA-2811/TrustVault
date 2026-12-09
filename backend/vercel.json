@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "framework": null,
   "installCommand": "npm install --omit=dev",
   "functions": {
     "api/**/*.js": {
